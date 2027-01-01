@@ -1,6 +1,4 @@
 using System;
-using System.ComponentModel;
-using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace SnapLite
@@ -55,68 +53,5 @@ namespace SnapLite
             return ((Modifiers & 2) != 0 ? "Ctrl+" : "") + ((Modifiers & 1) != 0 ? "Alt+" : "") +
                    ((Modifiers & 4) != 0 ? "Shift+" : "") + ((Modifiers & 8) != 0 ? "Win+" : "") + name;
         }
-    }
-
-    internal interface IHotkeyBackend
-    {
-        void Register(int id, Shortcut shortcut);
-        void Unregister(int id);
-    }
-
-    internal sealed class HotkeyBinding : IDisposable
-    {
-        private readonly IHotkeyBackend backend;
-        private int current;
-        public string Active { get; private set; }
-        public bool Matches(int id) { return current != 0 && current == id; }
-        public HotkeyBinding(IHotkeyBackend backend) { this.backend = backend; }
-
-        // Keep the old binding alive until both registration and persistence succeed.
-        public void Change(Shortcut shortcut, Action persist)
-        {
-            if (Active == shortcut.ToString()) { if (persist != null) persist(); return; }
-            int next = current == 1 ? 2 : 1;
-            backend.Register(next, shortcut);
-            try { if (persist != null) persist(); }
-            catch { backend.Unregister(next); throw; }
-            if (current != 0) backend.Unregister(current);
-            current = next;
-            Active = shortcut.ToString();
-        }
-
-        public void Dispose()
-        {
-            if (current != 0) backend.Unregister(current);
-            current = 0;
-            Active = null;
-        }
-    }
-
-    internal sealed class HotkeyWindow : NativeWindow, IHotkeyBackend, IDisposable
-    {
-        [DllImport("user32.dll", SetLastError = true)]
-        private static extern bool RegisterHotKey(IntPtr window, int id, uint modifiers, uint key);
-        [DllImport("user32.dll")] private static extern bool UnregisterHotKey(IntPtr window, int id);
-
-        public event Action<int> Pressed;
-        public HotkeyWindow()
-        {
-            CreateHandle(new CreateParams { Parent = new IntPtr(-3), Caption = "SnapLite.Hotkey" });
-        }
-        public void Register(int id, Shortcut shortcut)
-        {
-            if (!RegisterHotKey(Handle, id, shortcut.Modifiers | 0x4000, (uint)shortcut.Key))
-            {
-                int code = Marshal.GetLastWin32Error();
-                throw new Win32Exception(code, shortcut + " 注册失败，可能已被占用。请在设置中更换热键。(" + code + ")");
-            }
-        }
-        public void Unregister(int id) { UnregisterHotKey(Handle, id); }
-        protected override void WndProc(ref Message m)
-        {
-            if (m.Msg == 0x0312 && Pressed != null) Pressed(m.WParam.ToInt32());
-            else base.WndProc(ref m);
-        }
-        public void Dispose() { DestroyHandle(); }
     }
 }

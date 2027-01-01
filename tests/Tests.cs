@@ -5,22 +5,10 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
-using System.Threading;
 using System.Windows.Forms;
 
 namespace SnapLite
 {
-    internal sealed class FakeKeys : IHotkeyBackend
-    {
-        public readonly HashSet<int> Registered = new HashSet<int>();
-        public bool Conflict;
-        public void Register(int id, Shortcut key)
-        {
-            if (Conflict || !Registered.Add(id)) throw new InvalidOperationException();
-        }
-        public void Unregister(int id) { Registered.Remove(id); }
-    }
-
     internal static class Tests
     {
         private static int checks;
@@ -105,20 +93,6 @@ namespace SnapLite
             Assert(Shortcut.Parse("PrintScreen").ToString() == "PrintScreen", "print screen");
             foreach (string key in new[] { "Alt", "A", "Ctrl++", "Bad+G", "Alt+Alt+B", "F12", "Win+123", "Shift+F25" })
                 Throws<FormatException>(() => Shortcut.Parse(key), key);
-            var fake = new FakeKeys();
-            using (var keys = new HotkeyBinding(fake))
-            {
-                keys.Change(Shortcut.Parse("Alt+A"), null);
-                fake.Conflict = true;
-                Throws<InvalidOperationException>(() => keys.Change(Shortcut.Parse("Ctrl+B"), null), "conflict");
-                Assert(keys.Active == "Alt+A" && keys.Matches(1), "preserve old after conflict");
-                fake.Conflict = false;
-                Throws<IOException>(() => keys.Change(Shortcut.Parse("Ctrl+B"), () => { throw new IOException(); }), "disk failure");
-                Assert(fake.Registered.SetEquals(new[] { 1 }), "rollback after write failure");
-                keys.Change(Shortcut.Parse("Ctrl+B"), null);
-                Assert(keys.Active == "Ctrl+B" && keys.Matches(2) && fake.Registered.Count == 1, "replace");
-            }
-            Assert(fake.Registered.Count == 0, "release");
             string file = Path.GetFullPath(@"obj\config.test.json");
             var store = new SettingsStore(file);
             store.Save(Settings.Defaults());
@@ -130,23 +104,8 @@ namespace SnapLite
             Throws<FormatException>(() => store.Load(), "invalid JSON value");
             File.WriteAllText(file, "{\"hotkey\":\"Alt+Q\"}");
             Assert(store.Load().DirectoryPath == Settings.Defaults().DirectoryPath, "minimal JSON");
-            using (var watcher = new SettingsWatcher(file, () => { next = store.Load(); }))
-            {
-                store.Save(new Settings("Ctrl+Shift+S", path));
-                PumpUntil(() => next.Hotkey.ToString() == "Ctrl+Shift+S");
-                Assert(next.Hotkey.ToString() == "Ctrl+Shift+S", "watch atomic replace");
-                File.WriteAllText(file, "{\"hotkey\":\"Alt+K\"}");
-                PumpUntil(() => next.Hotkey.ToString() == "Alt+K");
-                Assert(next.Hotkey.ToString() == "Alt+K", "watch edit");
-            }
             File.Delete(file);
-            Console.WriteLine("OK  hotkey rollback, UTF-8 config and live reloading");
-        }
-
-        private static void PumpUntil(Func<bool> complete)
-        {
-            DateTime until = DateTime.UtcNow.AddSeconds(3);
-            while (!complete() && DateTime.UtcNow < until) { Application.DoEvents(); Thread.Sleep(15); }
+            Console.WriteLine("OK  shortcut parsing and UTF-8 config");
         }
 
         private static void ImageChecks()
@@ -294,33 +253,6 @@ namespace SnapLite
         private static void Smoke()
         {
             Assert(AreDpiAwarenessContextsEqual(GetThreadDpiAwarenessContext(), new IntPtr(-4)), "PerMonitorV2");
-            using (var window = new HotkeyWindow())
-            using (var binding = new HotkeyBinding(window))
-            {
-                binding.Change(Shortcut.Parse("Ctrl+Shift+Alt+F23"), null);
-                binding.Change(Shortcut.Parse("Ctrl+Shift+Alt+F22"), null);
-                Assert(binding.Active == "Ctrl+Alt+Shift+F22", "Win32 hotkey registration");
-                bool triggered = false;
-                window.Pressed += id => triggered = binding.Matches(id);
-                SendMessage(window.Handle, 0x0312, new IntPtr(2), IntPtr.Zero);
-                Assert(triggered, "WM_HOTKEY dispatch");
-            }
-            var store = new SettingsStore(@"obj\tray.test.json");
-            store.Save(new Settings("Ctrl+Alt+Shift+F22", Path.GetFullPath("obj")));
-            using (var tray = new TrayApp(new DesktopCapture(), store))
-            {
-                Assert(tray.ActiveHotkey == "Ctrl+Alt+Shift+F22", "app startup");
-                store.Save(new Settings("Ctrl+Alt+Shift+F23", Path.GetFullPath("obj")));
-                PumpUntil(() => tray.ActiveHotkey == "Ctrl+Alt+Shift+F23");
-                Assert(tray.ActiveHotkey == "Ctrl+Alt+Shift+F23", "app live rebind");
-            }
-            File.Delete(store.FilePath);
-            using (FrozenFrame frame = new DesktopCapture().Freeze())
-            {
-                Assert(frame.Image.Size == frame.Space.ScreenBounds.Size, "real desktop bounds");
-                Console.WriteLine("OK  Win32 PMv2, RegisterHotKey and in-memory capture: {0} monitor(s), {1}",
-                    frame.Space.Monitors.Length, frame.Image.Size);
-            }
             FormChecks();
         }
     }

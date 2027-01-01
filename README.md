@@ -1,8 +1,10 @@
 # 轻截 SnapLite
 
-Windows 10 / 11 x64 托盘截图工具。基于 C#、WinForms、Win32 和 GDI+，运行环境为 .NET Framework 4.8 或 4.8.1。发布物是单个 EXE，无需安装程序或 NuGet 依赖。当前版本面向 Windows。
+Windows 10 / 11 x64 托盘截图工具。C++ Win32 托盘负责热键和首屏预览，按需启动 C# WinForms 编辑器。运行需要 .NET Framework 4.8 或 4.8.1。将 **SnapLite.exe 和 SnapLite.Editor.exe 放在同一目录**，只启动 SnapLite.exe。升级旧版时先从托盘退出，原有配置继续生效。
 
 ## 从源码快速开始
+
+构建需要 MSYS2 UCRT64 的 x64 GCC 工具链。在 MSYS2 UCRT64 终端运行 `pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-binutils`，将安装目录下的 `ucrt64\bin` 加入 PowerShell 的 PATH，确认可以找到 g++ 和 windres。仅运行编译好的程序无需安装工具链。
 
 在 Windows PowerShell 中执行以下命令，编译并启动轻截。也可以通过 GitHub 的 **Code → Download ZIP** 下载源码，解压后在项目根目录执行第三行命令。
 
@@ -69,7 +71,7 @@ notepad.exe "$env:LOCALAPPDATA\SnapLite\config.json"
 
 - 采用 UTF-8。路径须为绝对路径，可使用 %USERPROFILE% 等环境变量，JSON 路径中的反斜杠需要写成两个。省略 saveDirectory 会恢复系统“图片”下的默认目录。
 - 热键支持 Ctrl、Alt、Shift、Win 搭配字母、数字、Space、Insert、PrintScreen、F1–F24。F12 除外。功能键和 PrintScreen 可以单独使用。系统保留或已占用的组合可能无法注册。
-- 设置面板保存后立即切换。外部编辑文件由 FileSystemWatcher 侦听，合并约 300 毫秒内的连续写入后自动重载。程序先尝试新热键，再写临时文件并原子替换，最后释放旧热键。注册或保存失败时继续使用旧绑定。
+- 设置面板保存后立即切换。原生托盘侦听配置目录，合并约 300 毫秒内的连续写入后自动重载。程序先尝试新热键，再写临时文件并原子替换，最后释放旧热键。注册或保存失败时继续使用旧绑定。
 - 外部文件语法错误或键位冲突时，本次变更不会应用，程序不会重写外部编辑内容。首次启动就有冲突时仍可从托盘截图并更换热键。
 - 开机自启单独读取和写入 HKCU\Software\Microsoft\Windows\CurrentVersion\Run 下的 SnapLite 值。
 
@@ -91,24 +93,32 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Test
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Smoke
 ~~~
 
-构建脚本使用 %WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe 和 C# 5，先生成多尺寸图标，再嵌入 EXE 与 DPI 清单。无需另装 dotnet SDK。分发时只需复制 bin\SnapLite.exe。obj 是中间输出目录，包含测试程序和合成预览图。
+构建脚本使用 %WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe 和 C# 5 生成图标与编辑器，使用 windres 和 g++ 编译原生托盘。两个程序均嵌入 DPI 清单。无需另装 dotnet SDK。分发时复制 bin 下的两个 EXE。obj 是中间输出目录，包含测试程序和合成预览图。
 
--Test 检验负坐标、窗口层级、选区几何、不同 DPI 下的工具栏位置、热键切换回滚、文件热更新、六种标注、裁剪像素、PNG 和剪贴板数据对象。它不写入系统剪贴板。
+-Test 检验负坐标、窗口层级、选区几何、预览手势接续、不同 DPI 下的工具栏位置、配置读写、六种标注、裁剪像素、PNG 和剪贴板数据对象。它不写入系统剪贴板。
 
--Smoke 需要可交互的 Windows 桌面，并包含 -Test 的全部检查。测试短暂注册 Ctrl+Alt+Shift+F22 和 F23、创建托盘图标、加载临时配置、验证窗口消息、在内存捕获桌面一帧并释放，还会创建不可见窗口检查设置和贴图。测试不会保存真实桌面内容、更改开机自启或改写用户配置。若运行环境禁止 RegisterHotKey，需在普通交互桌面中运行。
+-Smoke 需要可交互的 Windows 桌面，并包含 -Test 的全部检查。隔离测试在 obj\integration 下运行，短暂注册 Ctrl+Alt+Shift+F22 和 F23，验证注册失败回滚和配置热更新，显示多次短暂的截图遮罩和贴图。测试不会保存真实桌面内容、更改开机自启或改写用户配置。请在测试结束前暂停鼠标键盘操作。
+
+性能输出中的 WorkingSetPrivate 是私有工作集字节数。Preview 从处理 WM_HOTKEY 开始计时，到原生预览第一次完成绘制。Editor 到 WinForms 遮罩完成首次更新。两者均为应用侧耗时，实际显示还受桌面合成和刷新率影响。
 
 ## 架构
 
 ~~~text
 src/
+  Native/
+    Tray.cpp            单实例、托盘、配置目录通知、自启及子进程管理
+    Hotkey.h            热键注册、切换与回滚
+    Preview.h           窗口快照、BitBlt、共享位图和启动期间的预览输入
+    SnapLite.rc         托盘图标、版本和清单资源
   App/
-    Program.cs          STA 消息循环、单实例、托盘、开机自启、截图会话
+    Program.cs          截图、设置、配置同步及目录操作的按需进程入口
     Output.cs           剪贴板数据与 PNG 文件输出
   Platform/
-    Hotkeys.cs          快捷键解析、绑定切换、RegisterHotKey 消息窗口
-    DesktopCapture.cs   DPI、物理显示器布局、窗口快照、BitBlt
+    Hotkeys.cs          快捷键解析与规范化
+    DesktopCapture.cs   DPI、物理显示器布局、冻结帧及窗口命中
+    SharedFrame.cs      映射原生位图、校验布局、接续预览手势
   Config/
-    SettingsStore.cs    配置校验、存储与文件监视
+    SettingsStore.cs    配置校验、读取与原子写入
   Core/
     Geometry.cs         屏幕和图像坐标转换、移动、缩放与命中测试
     Annotations.cs      标注命令及撤销重做历史
@@ -129,10 +139,10 @@ build.ps1               构建、测试、启动入口
 
 ### 模块边界
 
-1. HotkeyWindow 接收 WM_HOTKEY。HotkeyBinding 通过 IHotkeyBackend 管理新旧注册，测试可以替换 Win32 后端。SettingsStore 可注入独立文件路径。
-2. TrayApp 通过 IDesktopCapture 获取 FrozenFrame。先按 Z 序枚举可见顶层窗口，再一次性读取虚拟桌面，最后显示置顶遮罩。查找目标窗口时优先使用 DWM 的可见边框，跳过隐藏、最小化和被隐藏到其他虚拟桌面的窗口。
+1. 原生托盘通过 MsgWaitForMultipleObjectsEx 等待消息、目录变更与子进程退出。启动和配置修改时短暂运行编辑器的配置同步模式。热键由托盘持有，最近一次生效的配置保存在匿名共享内存中。
+2. WM_HOTKEY 触发原生预览，同时启动编辑器。按 Z 序枚举可见窗口并一次性读取虚拟桌面，窗口边框优先使用 DWM 可见边界。共享内存前 64 KiB 保存布局、窗口和手势，后续是自上而下的 32 位 DIB。编辑器等待首帧完成事件后直接映射位图，接续早期拖选、取消或导出操作。
 3. Overlay 管理框选、移动、缩放和绘制。History 保存标注命令和当前历史位置。Composer 在预览和最终合成中共用绘制函数，冻结原图不随标注改变。
-4. Output 和 PinForm 只消费合成结果。截图会话结束时释放冻结位图，贴图持有自己的副本。
+4. 截图结束时解除整屏映射并退出编辑器。每张贴图只持有合成结果的副本，所在进程保留至贴图关闭。设置窗口也在独立进程运行。退出托盘时会关闭同一作业对象下的子进程。
 
 ### DPI、负坐标与拼接
 

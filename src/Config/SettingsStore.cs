@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Web.Script.Serialization;
-using System.Windows.Forms;
 
 namespace SnapLite
 {
@@ -70,33 +69,5 @@ namespace SnapLite
             }
             finally { if (File.Exists(tmp)) File.Delete(tmp); }
         }
-    }
-
-    // File editors often replace rather than update config.json. Coalesce their notifications on the UI thread.
-    internal sealed class SettingsWatcher : IDisposable
-    {
-        private readonly FileSystemWatcher watcher;
-        private readonly Timer debounce = new Timer { Interval = 300 };
-        private readonly Control dispatcher = new Control();
-
-        public SettingsWatcher(string file, Action reload)
-        {
-            dispatcher.CreateControl();
-            watcher = new FileSystemWatcher(Path.GetDirectoryName(file), Path.GetFileName(file));
-            watcher.SynchronizingObject = dispatcher;
-            watcher.NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size;
-            watcher.Changed += Schedule;
-            watcher.Created += Schedule;
-            watcher.Renamed += Schedule;
-            debounce.Tick += delegate { debounce.Stop(); reload(); };
-            watcher.EnableRaisingEvents = true;
-        }
-        private void Schedule(object sender, FileSystemEventArgs args)
-        {
-            if (dispatcher.IsDisposed) return;
-            debounce.Stop();
-            debounce.Start();
-        }
-        public void Dispose() { watcher.Dispose(); debounce.Dispose(); dispatcher.Dispose(); }
     }
 }

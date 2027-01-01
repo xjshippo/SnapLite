@@ -33,6 +33,10 @@ namespace SnapLite
 
         internal void CheckInteractions()
         {
+            ResumePreview(2, new Point(900,555), new Point(100,90), 0);
+            Tests.Assert(selected == new Rectangle(100,90,800,465), "preview reverse drag");
+            ResumePreview(2, new Point(170,170), new Point(170,170), 0);
+            Tests.Assert(selected == new Rectangle(152,94,830,465), "preview window click");
             Gesture(170, 170, 170, 170);
             Tests.Assert(selected == new Rectangle(152,94,830,465), "click window");
             Gesture(100, 90, 900, 555);

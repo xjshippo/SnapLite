@@ -47,19 +47,52 @@ namespace SnapLite
             UpdateCursor();
         }
 
+        internal void ResumePreview(int gesture, Point first, Point last, int action)
+        {
+            if (action == -1) { Close(); return; }
+            if (gesture != 0)
+            {
+                start = Geometry.ClampPoint(first, space.ImageBounds);
+                drag = Drag.Select;
+                if (gesture == 1 && (MouseButtons & MouseButtons.Left) != 0)
+                {
+                    Capture = true;
+                    Track(space.ToImage(Cursor.Position));
+                    Invalidate();
+                    return;
+                }
+                if (gesture == 1) last = space.ToImage(Cursor.Position);
+                OnMouseUp(new MouseEventArgs(MouseButtons.Left, 1, last.X, last.Y, 0));
+            }
+            else SetPointer(last);
+            if (action == 1) Execute(Tool.Copy);
+            if (action == 2) Execute(Tool.Save);
+        }
+
         protected override void OnShown(EventArgs e)
         {
-            base.OnShown(e);
             Rectangle b = space.ScreenBounds;
             // Avoid the WinForms maximum tracking size on multi-monitor desktops.
             SetWindowPos(Handle, new IntPtr(-1), b.X, b.Y, b.Width, b.Height, 0x0040);
             SetForegroundWindow(Handle);
             Activate();
             Focus();
+            base.OnShown(e);
         }
 
         protected override void WndProc(ref Message m)
         {
+#if SNAP_TEST
+            if (m.Msg == 0x8030)
+            {
+                if (selected == new Rectangle(120,160,360,230))
+                {
+                    m.Result = new IntPtr(1);
+                    BeginInvoke(new Action(delegate { Execute(Tool.Pin); }));
+                }
+                return;
+            }
+#endif
             if (m.Msg == 0x02E0) return; // WM_DPICHANGED must not rescale the frozen physical canvas.
             if (m.Msg == 0x007E && Visible) { Close(); return; } // topology changed
             base.WndProc(ref m);
