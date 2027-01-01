@@ -20,7 +20,7 @@ Set-Location SnapLite
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Run
 ~~~
 
-如需打包，请使用 Inno Setup 6.7.3，将 ISCC.exe 所在目录加入 PATH，在项目根目录执行以下命令。安装包输出到 `bin`。
+如需打包，请使用 Inno Setup 6.7.3，将 ISCC.exe 所在目录加入 PATH，在项目根目录执行以下命令。安装包输出到 `obj\packages`，与 `bin` 中的便携版分开存放。
 
 ~~~powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Test -OutputDir obj\release

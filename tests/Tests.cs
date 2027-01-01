@@ -183,6 +183,7 @@ namespace SnapLite
             Tool result = Tool.None;
             Size size = Size.Empty;
             Action<Tool, Bitmap, Point> done = (tool, bmp, point) => { result = tool; size = bmp.Size; };
+            using (var form = new Overlay(Sample(), done)) form.CheckLensTrail();
             using (var form = new Overlay(Sample(), done))
             {
                 form.CheckInteractions();

@@ -31,6 +31,35 @@ namespace SnapLite
             }
         }
 
+        internal void CheckLensTrail()
+        {
+            // Replay only the regions invalidated by a move, as WinForms would.
+            IntPtr window = Handle;
+            foreach (float dpi in new[] { 1f, 1.25f, 1.5f, 2f })
+            using (var bmp = new Bitmap(space.ImageBounds.Width, space.ImageBounds.Height))
+            using (var g = Graphics.FromImage(bmp))
+            {
+                SetPointer(new Point(270, 180));
+                scale = dpi;
+                Rectangle lens = LensBounds();
+                PaintCanvas(g, space.ImageBounds);
+                InvalidateEventHandler repaint = delegate(object sender, InvalidateEventArgs e)
+                {
+                    var state = g.Save();
+                    g.SetClip(e.InvalidRect);
+                    PaintCanvas(g, Rectangle.Intersect(e.InvalidRect, space.ImageBounds));
+                    g.Restore(state);
+                };
+                Invalidated += repaint;
+                try { OnMouseMove(new MouseEventArgs(MouseButtons.None, 0, 640, 150, 0)); }
+                finally { Invalidated -= repaint; }
+                int x = lens.Left + lens.Width / 2;
+                for (int y = lens.Bottom; y < lens.Bottom + 7; ++y)
+                    Tests.Assert(bmp.GetPixel(x,y).ToArgb() == frame.Image.GetPixel(x,y).ToArgb(),
+                        "lens shadow cleared at scale " + dpi + ", row " + (y - lens.Bottom));
+            }
+        }
+
         internal void CheckInteractions()
         {
             ResumePreview(2, new Point(900,555), new Point(100,90), 0);

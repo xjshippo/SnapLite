@@ -226,8 +226,9 @@ namespace SnapLite
             else if (drag != Drag.Idle || oldHover != hover) Invalidate();
             else
             {
-                InvalidateArea(oldLens);
-                InvalidateArea(LensBounds());
+                if (!oldLens.IsEmpty) Invalidate(Style.PanelPaintBounds(oldLens));
+                Rectangle newLens = LensBounds();
+                if (!newLens.IsEmpty && newLens != oldLens) Invalidate(Style.PanelPaintBounds(newLens));
                 if (wasOver || OverBar) InvalidateArea(bar.PaintBounds);
             }
         }

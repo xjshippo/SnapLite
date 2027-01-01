@@ -80,7 +80,7 @@ namespace SnapLite
             }
             g.SmoothingMode = SmoothingMode.AntiAlias;
             Rectangle lens = LensBounds();
-            if (!lens.IsEmpty && lens.IntersectsWith(clip)) DrawLens(g, lens, area);
+            if (!lens.IsEmpty && Style.PanelPaintBounds(lens).IntersectsWith(clip)) DrawLens(g, lens, area);
             if (BarVisible && bar.PaintBounds.IntersectsWith(clip)) bar.Paint(g, pointer, history);
         }
 

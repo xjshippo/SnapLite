@@ -28,11 +28,22 @@ namespace SnapLite
             }
         }
 
+        private static Rectangle ShadowBounds(Rectangle r)
+        {
+            r.Offset(0, 2);
+            return Rectangle.Inflate(r, 2, 2);
+        }
+
+        public static Rectangle PanelPaintBounds(Rectangle r)
+        {
+            if (r.IsEmpty) return Rectangle.Empty;
+            // Include the antialiased fringe of both the border and the shadow.
+            return Rectangle.Inflate(Rectangle.Union(r, ShadowBounds(r)), 2, 2);
+        }
+
         public static void PanelBox(Graphics g, Rectangle r, int radius)
         {
-            Rectangle shadow = r;
-            shadow.Offset(0, 2);
-            Round(g, Rectangle.Inflate(shadow, 2, 2), radius + 2, Color.FromArgb(60, 0, 0, 0), Color.Transparent);
+            Round(g, ShadowBounds(r), radius + 2, Color.FromArgb(60, 0, 0, 0), Color.Transparent);
             Round(g, r, radius, Panel, Color.FromArgb(80, 110, 132));
         }
 
