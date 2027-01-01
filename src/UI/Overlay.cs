@@ -64,7 +64,9 @@ namespace SnapLite
                 if (gesture == 1) last = space.ToImage(Cursor.Position);
                 OnMouseUp(new MouseEventArgs(MouseButtons.Left, 1, last.X, last.Y, 0));
             }
-            else SetPointer(last);
+            // First paint precedes handoff. Clear the previous lens even if
+            // Windows never sends another mouse move.
+            else if (pointer != last) MovePointer(last);
             if (action == 1) Execute(Tool.Copy);
             if (action == 2) Execute(Tool.Save);
         }
@@ -214,10 +216,15 @@ namespace SnapLite
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
+            MovePointer(e.Location);
+        }
+
+        private void MovePointer(Point location)
+        {
             Rectangle oldHover = hover;
             Rectangle oldLens = LensBounds();
             bool wasOver = OverBar;
-            Track(e.Location);
+            Track(location);
             UpdateCursor();
             if (drag == Drag.Draw)
             {

@@ -1,7 +1,7 @@
 [Setup]
 AppId=SnapLite.xjshippo
 AppName=轻截 SnapLite
-AppVersion=1.1.1
+AppVersion=1.1.2
 AppPublisher=xjshippo
 AppPublisherURL=https://github.com/xjshippo/SnapLite
 DefaultDirName={localappdata}\Programs\SnapLite
@@ -17,7 +17,7 @@ AppMutex=Local\SnapLite.Tray.83B7BC2A
 SetupIconFile=obj\SnapLite.ico
 UninstallDisplayIcon={app}\SnapLite.exe
 OutputDir=obj\packages
-OutputBaseFilename=SnapLite-1.1.1-win-x64-Setup
+OutputBaseFilename=SnapLite-1.1.2-win-x64-Setup
 SolidCompression=yes
 [Files]
 Source: "obj\release\SnapLite.exe"; DestDir: "{app}"; Flags: ignoreversion

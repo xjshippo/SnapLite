@@ -57,6 +57,27 @@ namespace SnapLite
                 for (int y = lens.Bottom; y < lens.Bottom + 7; ++y)
                     Tests.Assert(bmp.GetPixel(x,y).ToArgb() == frame.Image.GetPixel(x,y).ToArgb(),
                         "lens shadow cleared at scale " + dpi + ", row " + (y - lens.Bottom));
+
+                // The first editor frame has already painted when the native
+                // preview hands off a slightly different pointer position.
+                SetPointer(new Point(270, 180));
+                g.ResetClip();
+                PaintCanvas(g, space.ImageBounds);
+                int midY = lens.Top + lens.Height / 2;
+                Invalidated += repaint;
+                try
+                {
+                    ResumePreview(0, Point.Empty, new Point(261, 170), 0);
+                    Tests.Assert(bmp.GetPixel(lens.Right - 2, midY) == frame.Image.GetPixel(lens.Right - 2, midY)
+                        && bmp.GetPixel(x, lens.Bottom - 2) == frame.Image.GetPixel(x, lens.Bottom - 2),
+                        "handoff clears edges without another mouse move at scale " + dpi);
+                    OnMouseMove(new MouseEventArgs(MouseButtons.None, 0, 640, 150, 0));
+                }
+                finally { Invalidated -= repaint; }
+                Tests.Assert(bmp.GetPixel(lens.Right - 2, midY) == frame.Image.GetPixel(lens.Right - 2, midY),
+                    "handoff clears right edge at scale " + dpi);
+                Tests.Assert(bmp.GetPixel(x, lens.Bottom - 2) == frame.Image.GetPixel(x, lens.Bottom - 2),
+                    "handoff clears bottom edge at scale " + dpi);
             }
         }
 

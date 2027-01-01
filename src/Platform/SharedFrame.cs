@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
+using System.Windows.Forms;
 
 namespace SnapLite
 {
@@ -71,8 +72,12 @@ namespace SnapLite
         // The native preview has stopped writing before this call.
         public void Resume(Overlay overlay)
         {
-            overlay.ResumePreview(Field(20), new Point(Field(24), Field(28)),
-                                  new Point(Field(32), Field(36)), Field(40));
+            int gesture = Field(20), action = Field(40);
+            // Mouse moves may already have reached the editor. Replay stored
+            // coordinates only for gestures and actions taken in the preview.
+            Point last = gesture == 0 && action == 0
+                ? space.ToImage(Cursor.Position) : new Point(Field(32), Field(36));
+            overlay.ResumePreview(gesture, new Point(Field(24), Field(28)), last, action);
         }
 
         public void Dispose()
