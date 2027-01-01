@@ -1,0 +1,9 @@
+/bin/
+/obj/
+/.vs/
+/config.json
+/.env
+/.env.*
+*.user
+*.suo
+*.pdb
