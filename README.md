@@ -2,6 +2,12 @@
 
 Windows 10 / 11 x64 托盘截图工具。C++ Win32 托盘负责热键和首屏预览，按需启动 C# WinForms 编辑器。运行需要 .NET Framework 4.8 或 4.8.1。将 **SnapLite.exe 和 SnapLite.Editor.exe 放在同一目录**，只启动 SnapLite.exe。升级旧版时先从托盘退出，原有配置继续生效。
 
+## 下载安装
+
+打开 [GitHub Releases](https://github.com/xjshippo/SnapLite/releases/latest)，下载以 `win-x64-Setup.exe` 结尾的安装包。先从托盘退出旧版，再双击安装。安装程序只为当前用户安装，自动创建开始菜单快捷方式。启动后按 **Alt+A** 截图。原便携版如已开启自启，请先关闭该项，安装后再在新版托盘菜单中开启。
+
+安装包未做代码签名。可用 PowerShell 的 `Get-FileHash` 对照发布页的 SHA-256。通过 Windows 设置卸载会保留截图和个人配置。
+
 ## 从源码快速开始
 
 构建需要 MSYS2 UCRT64 的 x64 GCC 工具链。在 MSYS2 UCRT64 终端运行 `pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-binutils`，将安装目录下的 `ucrt64\bin` 加入 PowerShell 的 PATH，确认可以找到 g++ 和 windres。仅运行编译好的程序无需安装工具链。
@@ -12,6 +18,13 @@ Windows 10 / 11 x64 托盘截图工具。C++ Win32 托盘负责热键和首屏�
 git clone https://github.com/xjshippo/SnapLite.git
 Set-Location SnapLite
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Run
+~~~
+
+如需打包，请使用 Inno Setup 6.7.3，将 ISCC.exe 所在目录加入 PATH，在项目根目录执行以下命令。安装包输出到 `bin`。
+
+~~~powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Test -OutputDir obj\release
+if ($LASTEXITCODE -eq 0) { ISCC.exe setup.iss }
 ~~~
 
 项目采用 [MIT 许可证](LICENSE)。欢迎通过 [GitHub Issues](https://github.com/xjshippo/SnapLite/issues) 提交问题。反馈截图问题时，请先移除个人信息和敏感画面。
